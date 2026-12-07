@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>AselGate web yükleyici (ESP32-C3)</title>
+<meta name="description" content="AselGate APRS iGate firmware'ini tarayıcıdan, COM portu seçerek ESP32-C3'e yükleyin.">
+<style>
+:root {
+  color-scheme: light dark;
+  /* DARD81 renkleri: ana turkuaz #00a09b, kömür #313131, açık nötr #f5f5f5; vurgular #369ef6 #eb6558 #00d084 #fcb900 */
+  --bg: #f5f5f5; --surface: #ffffff; --surface-2: #eef6f6; --ink: #313131; --muted: #566060; --line: #dfe3e3;
+  --brand: #00a09b;            /* dolgu / süs */
+  --brand-text: #006f6b;       /* beyaz zeminde metin (kontrast >= 5:1) */
+  --btn: #00796f; --btn-hover: #00665e; --btn-ink: #ffffff;
+  --danger: #c9372c; --danger-hover: #ad2d23; --danger-ink: #ffffff;
+  --ok: #0a7a4c; --ok-bg: #dcf6ea; --warn: #8a5a00; --warn-bg: #fff2cc; --bad: #b3261e; --bad-bg: #fde4e1; --info-bg: #e3f0fd; --info: #14589b;
+  --hero-a: #006c68; --hero-b: #00948f; --hero-ink: #ffffff;
+  --focus: #1b6ef3; --shadow: 0 1px 2px rgba(20,40,40,.06), 0 6px 18px rgba(20,60,60,.08);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161a19; --surface: #1f2423; --surface-2: #252c2b; --ink: #e7ecea; --muted: #a4b0ad; --line: #323b39;
+    --brand: #00a09b; --brand-text: #3fd8d1;
+    --btn: #00a09b; --btn-hover: #14b5af; --btn-ink: #04201f;
+    --danger: #eb6558; --danger-hover: #f27f73; --danger-ink: #2b0a07;
+    --ok: #52e0a3; --ok-bg: #123a2a; --warn: #fcc83a; --warn-bg: #3b3010; --bad: #ff8a80; --bad-bg: #40201d; --info-bg: #14304a; --info: #8cc6ff;
+    --hero-a: #0b3b39; --hero-b: #0a5a56; --hero-ink: #f1fbfa;
+    --focus: #7db4ff; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 22px rgba(0,0,0,.35);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+a { color: var(--brand-text); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+
+/* ---- üst alan ---- */
+.hero { background: linear-gradient(120deg, var(--hero-a) 0%, var(--hero-b) 100%); color: var(--hero-ink); padding: 28px max(16px, env(safe-area-inset-right)) 64px max(16px, env(safe-area-inset-left)); position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; right: -60px; top: -80px; width: 280px; height: 280px; border-radius: 50%; background: rgba(255,255,255,.08); }
+.hero::before { content: ""; position: absolute; right: 90px; bottom: -110px; width: 200px; height: 200px; border-radius: 50%; background: rgba(255,255,255,.06); }
+.wrap { max-width: 860px; margin: 0 auto; position: relative; z-index: 1; }
+.hero .top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 14px; }
+.hero .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: .02em; font-size: 13px; text-transform: uppercase; }
+.hero .brand .ic { width: 1.5em; height: 1.5em; }
+.hero .spacer { flex: 1 1 auto; }
+.hero h1 { margin: 0 0 8px; font-size: clamp(24px, 5.6vw, 34px); line-height: 1.15; font-weight: 750; letter-spacing: -.01em; max-width: 24em; }
+.hero p { margin: 0; max-width: 40em; font-size: 15.5px; }
+.hero a.gh { color: var(--hero-ink); text-decoration: none; border: 1px solid rgba(255,255,255,.55); padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+.hero a.gh:hover { background: rgba(255,255,255,.14); }
+.hero a.gh:focus-visible { outline-color: #fff; }
+
+main { max-width: 860px; margin: -40px auto 0; padding: 0 max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); display: grid; gap: 16px; position: relative; z-index: 2; }
+
+/* ---- kartlar ---- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; box-shadow: var(--shadow); }
+.step-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.step-head h2 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 700; flex: 1 1 auto; min-width: 0; }
+.num { width: 32px; height: 32px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 750; display: grid; place-items: center; flex: none; font-size: 15px; }
+@media (prefers-color-scheme: dark) { .num { color: #04201f; } }
+.num svg { display: none; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.step.done .num { background: var(--ok); color: var(--surface); }
+.step.done .num span { display: none; }
+.step.done .num svg { display: block; }
+.lock { display: flex; gap: 8px; align-items: center; background: var(--surface-2); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; color: var(--muted); font-size: 13.5px; margin-bottom: 12px; }
+.note { color: var(--muted); font-size: 13.5px; margin: 8px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.grow { flex: 1 1 14em; min-width: 0; }
+
+/* ---- düğmeler ve alanlar ---- */
+button, input[type=text] { font: inherit; }
+.btn { display: inline-flex; align-items: center; gap: 8px; justify-content: center; min-height: 44px; max-width: 100%; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; text-decoration: none; transition: background .12s, border-color .12s; }
+.btn:hover:not(:disabled) { border-color: var(--brand); background: var(--surface-2); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.btn.primary:hover:not(:disabled) { background: var(--btn-hover); border-color: var(--btn-hover); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
+.btn.danger:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
+.btn.outline-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.btn.outline-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 12%, transparent); border-color: var(--danger); }
+.btn.dl { color: var(--brand-text); border-color: var(--brand); }
+input[type=text] { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: var(--mono); font-size: 14px; }
+input[type=text]:hover { border-color: var(--muted); }
+input[type=text]:focus-visible { outline-offset: 0; border-color: var(--focus); }
+label.field { display: block; font-weight: 600; font-size: 14px; }
+label.field input { margin-top: 6px; font-weight: 400; }
+.counter { font-size: 12.5px; color: var(--muted); font-family: var(--mono); }
+.checks { display: grid; gap: 8px; margin: 12px 0; }
+.checks label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; min-height: 44px; padding: 4px 0; }
+.checks input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--brand); flex: none; }
+input[type=radio] { accent-color: var(--brand); width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; }
+.mode { display: flex; flex-direction: column; gap: 2px; }
+.mode label { cursor: pointer; display: flex; align-items: center; min-height: 44px; }
+.mode label:has(input:disabled) { cursor: not-allowed; opacity: .55; }
+.btn.dl { overflow-wrap: anywhere; text-align: left; }
+
+/* ---- rozetler ---- */
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .7; }
+.chip.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.chip.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.chip.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+.chip.busy::before { animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .chip.busy::before { animation: none; } }
+.hero .chip { background: rgba(255,255,255,.16); color: var(--hero-ink); border-color: rgba(255,255,255,.4); }
+.hero .chip.ok { background: #dcf6ea; color: #07623c; border-color: transparent; }
+.hero .chip.warn { background: #fff2cc; color: #6f4800; border-color: transparent; }
+.status { font-size: 13.5px; font-weight: 600; }
+.status.ok { color: var(--ok); } .status.bad { color: var(--bad); } .status.warn { color: var(--warn); }
+
+/* ---- bilgi tablosu ---- */
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin: 12px 0 0; padding: 12px 14px; background: var(--surface-2); border-radius: 12px; }
+.kv dt { color: var(--muted); font-size: 13.5px; }
+.kv dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.kv dd.mono, .mono { font-family: var(--mono); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
+.big { font-size: 17px; }
+#iMsg { white-space: pre-line; }
+textarea { width: 100%; min-height: 84px; margin-top: 6px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: var(--mono); font-size: 14px; font-weight: 400; line-height: 1.5; resize: vertical; }
+textarea:hover { border-color: var(--muted); }
+textarea:focus-visible { outline-offset: 0; border-color: var(--focus); }
+select { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 400; }
+select:hover { border-color: var(--muted); }
+select:focus-visible { outline-offset: 0; border-color: var(--focus); }
+.tpl { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.msg-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 8px 20px; align-items: start; }
+.lines { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; font-family: var(--mono); font-size: 12.5px; }
+.lines li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 9px; border-radius: 6px; background: var(--surface-2); }
+.lines .t { overflow: hidden; text-overflow: ellipsis; white-space: pre; color: var(--muted); }
+.lines .px { white-space: nowrap; font-weight: 700; }
+.lines li.ok .px { color: var(--ok); }
+.lines li.bad { background: var(--bad-bg); }
+.lines li.bad .px { color: var(--bad); }
+.screen { display: block; width: 100%; max-width: 330px; height: auto; aspect-ratio: 5 / 4; background: #000; border: 6px solid #2a2f2e; border-radius: 12px; image-rendering: pixelated; }
+.screen-cap { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+@media (max-width: 700px) { .msg-grid { grid-template-columns: minmax(0, 1fr); } }
+details.more { margin-top: 10px; }
+details.more summary { cursor: pointer; color: var(--brand-text); font-weight: 600; font-size: 13.5px; }
+.preview { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.preview .mono { display: block; margin-top: 2px; color: var(--ink); }
+
+/* ---- ilerleme ---- */
+.progress { height: 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; margin-top: 12px; }
+.progress > div { height: 100%; width: 0; background: var(--brand); transition: width .1s linear; }
+.progress-label { font-size: 13px; color: var(--muted); margin-top: 6px; font-family: var(--mono); }
+
+/* ---- uyarılar ---- */
+.risk { border: 2px solid var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+.risk h2 { margin: 0 0 6px; font-size: 17px; color: var(--danger); display: flex; align-items: center; gap: 8px; }
+.risk ul { margin: 6px 0 0; padding-left: 20px; }
+.risk li { margin: 5px 0; }
+.banner { border-left: 4px solid var(--ok); padding: 10px 14px; margin-top: 12px; background: var(--ok-bg); border-radius: 8px; color: var(--ink); }
+.banner.warn { border-color: var(--warn); background: var(--warn-bg); }
+.banner:empty { display: none; }
+.strip { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border-left: 4px solid var(--line); }
+.strip .dot { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--muted); flex: none; }
+.strip-text { min-width: 0; }
+.strip-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.strip-sub:empty { display: none; }
+.strip[data-state=ok] { border-color: var(--ok); background: var(--ok-bg); } .strip[data-state=ok] .dot { background: var(--ok); }
+.strip[data-state=warn] { border-color: var(--warn); background: var(--warn-bg); } .strip[data-state=warn] .dot { background: var(--warn); }
+.strip[data-state=bad] { border-color: var(--bad); background: var(--bad-bg); } .strip[data-state=bad] .dot { background: var(--bad); }
+.strip[data-state=busy] { border-color: var(--brand); } .strip[data-state=busy] .dot { background: var(--brand); animation: pulse 1s infinite; }
+@media (prefers-reduced-motion: reduce) { .strip[data-state=busy] .dot { animation: none; } }
+.warn-top { border: 2px solid var(--warn); background: var(--warn-bg); }
+.warn-top h2 { margin: 0; font-size: 17px; color: var(--warn); display: flex; gap: 8px; align-items: center; }
+.steps-list { margin: 6px 0 0; padding-left: 20px; } .steps-list li { margin: 6px 0; }
+#connHelp .detail { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere; }
+#connHelp .row { margin-top: 10px; }
+details.pre summary { cursor: pointer; font-weight: 700; font-size: 16px; }
+.sep { height: 1px; background: var(--line); margin: 16px 0; border: 0; }
+.sub { font-size: 14px; font-weight: 700; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+#log { height: 150px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; margin: 0; }
+
+footer { text-align: center; color: var(--muted); font-size: 13.5px; padding: 18px max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+footer .ic { color: var(--brand); }
+
+@media (max-width: 520px) {
+  .hero { padding: 20px max(14px, env(safe-area-inset-right)) 56px max(14px, env(safe-area-inset-left)); }
+  main { padding: 0 max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); gap: 14px; }
+  .card { padding: 16px 14px; border-radius: 14px; }
+  .kv { grid-template-columns: 1fr; gap: 0; }
+  .kv dt { margin-top: 8px; font-size: 12.5px; } .kv dt:first-child { margin-top: 0; }
+  .btn { flex: 1 1 100%; }
+  .step-head h2 { font-size: 17px; }
+}
+/* dokunmatik ve dar ekranlar: ≥44 px hedefler, iOS'un yakınlaştırmasını önlemek için ≥16 px yazı */
+@media (pointer: coarse), (max-width: 700px) {
+  input[type=text], textarea, select { font-size: 16px; }
+  summary { min-height: 44px; display: flex; align-items: center; }
+  .hero a.gh { min-height: 44px; }
+  input[type=radio] { width: 22px; height: 22px; }
+}
+
+/* ---- Türkçe yapma sayfasına özel ---- */
+.feat { margin: 6px 0 0; padding-left: 20px; } .feat li { margin: 7px 0; }
+.tr-table { border-collapse: collapse; margin-top: 10px; width: 100%; max-width: 420px; font-size: 14px; }
+.tr-table th, .tr-table td { text-align: left; padding: 5px 12px; border-bottom: 1px solid var(--line); }
+.tr-table th { color: var(--muted); font-size: 13px; font-weight: 650; }
+#flashResult .steps-list { margin-top: 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-radio" viewBox="0 0 24 24"><path d="M4 9h16v11H4z"/><path d="M8 9l9-6"/><circle cx="9" cy="14.5" r="2.5"/><path d="M15 13h2.5M15 16h2.5"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 8h-3"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><circle cx="12" cy="18" r=".6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.2-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.800-.3 5.500-1.400 5.500-6a4.600 4.600 0 0 0-1.300-3.200 4.200 4.200 0 0 0-.1-3.200s-1.100-.3-3.500 1.300a12 12 0 0 0-6.200 0C6.500 2.800 5.400 3.100 5.400 3.100a4.200 4.200 0 0 0-.1 3.200A4.600 4.600 0 0 0 4 9.500c0 4.600 2.700 5.700 5.500 6-.6.600-.6 1.200-.5 2V21"/></symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <span class="brand"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg> AselGate · ESP32-C3 iGate</span>
+      <span class="spacer"></span>
+      <span class="chip" id="chipConn" role="status">Bağlı değil</span>
+      <a class="gh" href="https://github.com/mozbey/AselGate"><svg class="ic" aria-hidden="true"><use href="#i-gh"/></svg> GitHub</a>
+    </div>
+    <h1>AselGate web yükleyici</h1>
+    <p>AselGate firmware'inin en son sürümünü tarayıcıdan, COM portunu seçerek ESP32-C3'e yükleyin. Kayıtlı Wi-Fi ve çağrı işareti ayarlarınız varsayılan olarak korunur.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card risk" role="alert">
+    <h2><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> Dikkat: kendi riskinizle kullanın</h2>
+    <ul>
+      <li>Bu sayfa kartın firmware'ini değiştirir. Yükleme bir iki dakika sürer; <b>sırasında USB kablosunu çekmeyin, sekmeyi kapatmayın</b>.</li>
+      <li>Yalnızca <b>ESP32-C3</b> (ör. ESP32-C3 Super Mini, 4 MB flash) için. Başka çip bulunursa sayfa yüklemeyi <b>reddeder</b>.</li>
+      <li>Çalışma üreticiden bağımsızdır, garanti verilmez. Kartta oluşabilecek her türlü sonuç size aittir.</li>
+      <li>RF'ten yayın (TX:) özellikleri telsizde <code>TX:</code> komutlu firmware ister (ASELSAN_4000 PR #1); yayımlanmış AT V0-36'da bu komut yoktur. Yükleme bu konuda bir şey değiştirmez, ayrıntı aşağıdaki sürüm notlarında.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <details class="pre">
+      <summary>Başlamadan önce</summary>
+      <ol class="steps-list">
+        <li><b>Chrome</b> veya <b>Edge</b> (bilgisayar) kullanın. Firefox, Safari ve telefon tarayıcıları Web Serial'i desteklemez.</li>
+        <li>Kartı USB ile bilgisayara bağlayın. ESP32-C3 Super Mini doğrudan USB'den görünür (Windows'ta "USB Seri Aygıtı (COM…)"); ek sürücü genellikle gerekmez.</li>
+        <li>Başka bir program (Arduino IDE seri monitörü, PuTTY, başka sekme) aynı portu açıksa kapatın.</li>
+        <li>Bağlanamazsa: kartın <b>BOOT</b> düğmesini basılı tutarak USB'yi takın (yükleme moduna girer), sonra yeniden deneyin.</li>
+        <li>Bu sayfa verinizi bilgisayarınızdan göndermez; firmware dosyası bu siteden indirilir, her şey tarayıcı ile kart arasında olur.</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- 1 -->
+  <section class="card step" id="s1" aria-labelledby="h1">
+    <div class="step-head">
+      <span class="num" aria-hidden="true"><span>1</span><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+      <h2 id="h1">Kartı bağla</h2>
+    </div>
+    <p class="note warn" id="noSerial" hidden>Bu tarayıcıda Web Serial yok. Bilgisayarda Chrome veya Edge kullanın.</p>
+    <div class="row">
+      <label class="field" for="baud" style="max-width:14em">Hız (baud)
+        <select id="baud"><option value="460800" selected>460800 (önerilen)</option><option value="921600">921600</option><option value="115200">115200 (yavaş, en uyumlu)</option></select></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="connectBtn"><svg class="ic" aria-hidden="true"><use href="#i-plug"/></svg> Bağlan (COM seç)</button>
+      <button class="btn" id="allPortsBtn" title="Süzgeçsiz tüm seri portları listeler">Tüm portları göster…</button>
+      <button class="btn" id="disconnectBtn" disabled>Bağlantıyı kes</button>
+    </div>
+    <div class="strip" id="strip" data-state="">
+      <span class="dot" aria-hidden="true"></span>
+      <div class="strip-text"><div class="status" id="status" role="status">Bağlı değil</div></div>
+    </div>
+    <dl class="kv" id="info">
+      <dt>Çip</dt><dd id="iChip">-</dd>
+      <dt>MAC adresi</dt><dd class="mono" id="iMac">-</dd>
+      <dt>Flash</dt><dd id="iFlash">-</dd>
+      <dt>Uygunluk</dt><dd id="iOk">-</dd>
+    </dl>
+    <div id="connHelp" class="banner warn" role="alert" hidden>
+      <b id="connHelpTitle"></b>
+      <ul class="steps-list" id="connHelpList"></ul>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="card step" id="s2" aria-labelledby="h2">
+    <div class="step-head">
+      <span class="num" aria-hidden="true"><span>2</span><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+      <h2 id="h2">Yüklenecek sürüm</h2>
+      <span class="chip" id="chipVer" hidden></span>
+    </div>
+    <p class="note" id="verNote">Sürüm bilgisi yükleniyor…</p>
+    <dl class="kv" id="verInfo" hidden>
+      <dt>Sürüm</dt><dd class="big" id="vVer">-</dd>
+      <dt>Tarih</dt><dd id="vDate">-</dd>
+      <dt>Dosya</dt><dd class="mono" id="vFile">-</dd>
+      <dt>Boyut</dt><dd id="vSize">-</dd>
+      <dt>SHA-256</dt><dd class="mono" id="vSha">-</dd>
+    </dl>
+    <div id="notesBox" hidden>
+      <p class="sub" style="margin-top:14px">Bu sürümde</p>
+      <ul class="feat" id="vNotes"></ul>
+    </div>
+    <details class="more" id="segBox" hidden>
+      <summary>Yazılacak bölgeler</summary>
+      <table class="tr-table"><thead><tr><th>Bölge</th><th>Adres</th><th>Boyut</th></tr></thead><tbody id="segRows"></tbody></table>
+      <p class="note">Ayar bölgesi (NVS, 0x9000) bu listede yoktur: kayıtlı Wi-Fi ağları, çağrı işareti, passcode ve diğer ayarlar korunur.</p>
+    </details>
+  </section>
+
+  <!-- 3 -->
+  <section class="card step" id="s3" aria-labelledby="h3">
+    <div class="step-head">
+      <span class="num" aria-hidden="true"><span>3</span><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+      <h2 id="h3">Yükle</h2>
+      <span class="chip" id="chipFlash" hidden></span>
+    </div>
+    <div class="lock" id="lockFlash"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span></span></div>
+    <div id="flashBody">
+      <div class="checks">
+        <label><input type="checkbox" id="eraseChk"><span><b>Temiz kurulum:</b> tüm flash'ı sil (Wi-Fi ağları, çağrı işareti, passcode dahil <b>tüm ayarlar silinir</b>). İşaretlemezseniz ayarlar korunur.</span></label>
+        <label><input type="checkbox" id="riskChk"><span>Kartın firmware'inin değişeceğini, yükleme bitene kadar USB'yi çekmeyeceğimi ve riski kendimin üstlendiğimi onaylıyorum.</span></label>
+      </div>
+      <div class="row">
+        <button class="btn danger" id="flashBtn" disabled><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg> Yüklemeyi başlat</button>
+      </div>
+      <div class="progress" id="prog" role="progressbar" aria-label="Yükleme ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div id="progBar"></div></div>
+      <div class="progress-label" id="progLabel" role="status" hidden></div>
+      <div id="result" class="banner" role="status"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="step-head"><h2>Yüklemeden sonra</h2></div>
+    <ol class="steps-list">
+      <li>Kart kendiliğinden yeniden başlar. Başlamazsa USB'yi çıkarıp takın.</li>
+      <li>Ayarlar korunduysa kart eski Wi-Fi ağına kendiliğinden bağlanır; <code>http://AselGate.local</code> açılır.</li>
+      <li>Temiz kurulum yaptıysanız: telefon/bilgisayarla <b>AselGate</b> Wi-Fi ağına bağlanın (şifre <code>12345678</code>), <code>http://192.168.50.1</code> adresini açıp Wi-Fi, çağrı işareti ve konumu yeniden girin.</li>
+      <li>Sayfanın sağ üstünde (veya Durum kartında) sürüm numarasının yüklediğiniz sürümle aynı olduğunu kontrol edin.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="step-head"><h2>Günlük</h2></div>
+    <pre id="log" class="mono" aria-live="off"></pre>
+  </section>
+</main>
+
+<footer>
+  <svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg> AselGate · TA2BI
+  · <a href="https://github.com/mozbey/AselGate">GitHub</a>
+  · yükleyici: <a href="vendor/esptool-js/LICENSE">esptool-js (Apache-2.0)</a>
+  <br>Üreticiden bağımsızdır, garanti yoktur. Marka ve ürün adları sahiplerine aittir.
+</footer>
+
+<script type="module">
+import { ESPLoader, Transport } from './vendor/esptool-js/bundle.js';
+
+const $ = id => document.getElementById(id);
+const MANIFEST_URL = 'firmware/manifest.json';
+const NVS = [0x9000, 0xE000];                 // ayar bölgesi [başlangıç, bitiş): hiçbir dosya bu bölgeye yazmamalı
+let loader = null, transport = null, port = null;
+let manifest = null, segments = null;
+let connected = false, chipOk = false, busy = false, flashing = false, wake = null;
+
+function log(s) { $('log').textContent += new Date().toLocaleTimeString('tr-TR') + '  ' + s + '\n'; $('log').scrollTop = $('log').scrollHeight; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hx = (n, w) => '0x' + n.toString(16).toUpperCase().padStart(w || 0, '0');
+const fmt = n => n.toLocaleString('tr-TR') + ' bayt';
+function setStatus(text, cls) { $('status').textContent = text; $('status').className = 'status ' + (cls || ''); $('strip').dataset.state = cls || ''; }
+function setChip(el, text, kind) { el.hidden = !text; el.textContent = text || ''; el.className = 'chip' + (kind ? ' ' + kind : ''); }
+
+/* ---- MD5 (esptool-js yazılan flash'ı cihazdaki MD5 ile bununla karşılaştırır) ---- */
+function md5hex(data) {
+  const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  const K = new Uint32Array(64);
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+  const n = data.length, total = (((n + 8) >>> 6) + 1) << 6;
+  const buf = new Uint8Array(total); buf.set(data); buf[n] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, (n << 3) >>> 0, true); dv.setUint32(total - 4, Math.floor(n / 0x20000000), true);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const M = new Uint32Array(16);
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) M[i] = dv.getUint32(off + i * 4, true);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) & 15; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) & 15; }
+      else { F = C ^ (B | ~D); g = (7 * i) & 15; }
+      F = (F + A + K[i] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      const s = S[(i >> 4) * 4 + (i & 3)];
+      B = (B + ((F << s) | (F >>> (32 - s)))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  const out = new Uint8Array(16), od = new DataView(out.buffer);
+  od.setUint32(0, a0, true); od.setUint32(4, b0, true); od.setUint32(8, c0, true); od.setUint32(12, d0, true);
+  return Array.from(out, b => b.toString(16).padStart(2, '0')).join('');
+}
+async function sha256hex(bytes) {
+  if (!(crypto && crypto.subtle)) throw new Error('Bu tarayıcıda SubtleCrypto yok (HTTPS/localhost gerekir); dosya doğrulanamadı, yükleme reddedildi.');
+  const d = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* ---- sürüm bilgisi ---- */
+async function loadManifest() {
+  try {
+    const r = await fetch(MANIFEST_URL, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const m = await r.json();
+    if (!m.surum || !Array.isArray(m.dosyalar) || !m.dosyalar.length || m.dosyalar.some(f => !f.dosya || !f.sha256 || !f.md5 || !(f.boyut > 0) || !Number.isInteger(f.adres))) throw new Error('manifest biçimi geçersiz');
+    manifest = m;
+    $('verNote').hidden = true; $('verInfo').hidden = false;
+    $('vVer').textContent = 'v' + m.surum; $('vDate').textContent = m.tarih || '-';
+    const app = m.dosyalar[m.dosyalar.length - 1];
+    $('vFile').textContent = app.dosya + ' (+ ' + (m.dosyalar.length - 1) + ' küçük dosya)'; $('vSize').textContent = fmt(m.dosyalar.reduce((n, f) => n + f.boyut, 0)) + ' (toplam)';
+    $('vSha').textContent = app.sha256 + ' (uygulama)';
+    setChip($('chipVer'), 'En son sürüm', 'ok');
+    if (m.notlar && m.notlar.length) { $('notesBox').hidden = false; $('vNotes').innerHTML = m.notlar.map(n => '<li>' + esc(n) + '</li>').join(''); }
+    $('segBox').hidden = false;
+    $('segRows').innerHTML = m.dosyalar.map(b => '<tr><td>' + esc(b.ad) + '</td><td class="mono">' + hx(b.adres, 5) + '</td><td>' + fmt(b.boyut) + '</td></tr>').join('');
+    log('Sürüm bilgisi: v' + m.surum + ' (' + (m.tarih || '') + ')');
+  } catch (e) {
+    $('verNote').textContent = 'Sürüm bilgisi alınamadı: ' + e.message + '. Sayfayı yenileyin.'; $('verNote').className = 'note warn';
+    log('HATA: sürüm bilgisi alınamadı: ' + e.message);
+  }
+  refresh();
+}
+
+/** Manifest'teki dosyaları indirir, her birinin boyut/SHA-256/MD5 değerini doğrular, adresleriyle birlikte döndürür. Hata: Error. */
+async function prepareImage() {
+  if (!manifest) throw new Error('Sürüm bilgisi yok');
+  if (segments) return segments;
+  setStatus('Firmware indiriliyor…', 'busy'); log('Firmware indiriliyor (' + manifest.dosyalar.length + ' dosya)…');
+  const segs = [];
+  for (const f of manifest.dosyalar) {
+    const r = await fetch('firmware/' + f.dosya, { cache: 'no-store' });
+    if (!r.ok) throw new Error(f.dosya + ' indirilemedi (HTTP ' + r.status + ')');
+    const data = new Uint8Array(await r.arrayBuffer());
+    if (data.length !== f.boyut) throw new Error(f.dosya + ': boyut beklenenden farklı (' + data.length + ' ≠ ' + f.boyut + '); yükleme reddedildi');
+    if ((await sha256hex(data)) !== f.sha256) throw new Error(f.dosya + ': SHA-256 değeri beklenenden farklı; dosya bozulmuş ya da değiştirilmiş; yükleme reddedildi');
+    if (md5hex(data) !== f.md5) throw new Error(f.dosya + ': MD5 değeri beklenenden farklı; yükleme reddedildi');
+    const a = f.adres, b = f.adres + data.length;
+    if (a < 0 || b > 0x400000) throw new Error(f.dosya + ' flash dışına yazıyor (' + hx(a) + '…' + hx(b) + '); yükleme reddedildi');
+    if (a < NVS[1] && b > NVS[0]) throw new Error(f.dosya + ' ayar (NVS) bölgesine yazıyor; yükleme reddedildi');
+    segs.push({ address: a, data });
+  }
+  const sorted = segs.slice().sort((x, y) => x.address - y.address);
+  for (let i = 1; i < sorted.length; i++) if (sorted[i - 1].address + sorted[i - 1].data.length > sorted[i].address) throw new Error('Dosyalar flash\'ta çakışıyor; yükleme reddedildi');
+  segments = segs;
+  log('Dosyalar doğrulandı: ' + segs.length + ' dosyanın boyutu, SHA-256 ve MD5 değeri tamam.');
+  return segs;
+}
+
+/* ---- arayüz durumu ---- */
+function lockReason() {
+  if (!manifest) return 'Sürüm bilgisi yüklenemedi.';
+  if (!connected) return 'Önce kartı bağlayın (adım 1).';
+  if (!chipOk) return 'Bu kart yüklemeye uygun değil (adım 1\'deki uygunluk satırına bakın).';
+  return '';
+}
+function refresh() {
+  $('connectBtn').disabled = connected || busy;
+  $('allPortsBtn').disabled = connected || busy;
+  $('disconnectBtn').disabled = !connected || busy;
+  $('baud').disabled = connected || busy;
+  setChip($('chipConn'), flashing ? 'Yükleniyor' : connected ? (chipOk ? 'Bağlı' : 'Uygun değil') : 'Bağlı değil', flashing ? 'busy' : connected ? (chipOk ? 'ok' : 'bad') : '');
+  const why = lockReason();
+  $('lockFlash').hidden = !why || flashing; $('lockFlash').querySelector('span').textContent = why;
+  $('flashBody').inert = !!why && !flashing; $('flashBody').style.opacity = why && !flashing ? '.55' : '';
+  $('flashBtn').disabled = !!why || busy || flashing || !$('riskChk').checked;
+  $('eraseChk').disabled = flashing; $('riskChk').disabled = flashing;
+  $('s1').classList.toggle('done', connected && chipOk);
+  $('s2').classList.toggle('done', !!manifest);
+}
+
+/* ---- bağlantı ---- */
+const HELP = {
+  busy: ['Port başka bir programda (Arduino IDE seri monitörü, terminal, başka sekme) açık olabilir: kapatıp yeniden deneyin.', 'Chrome\'u kapatıp açmak kilitli portu serbest bırakır.'],
+  boot: ['Kartın BOOT düğmesini basılı tutarak USB kablosunu takın (yükleme moduna girer), sonra "Bağlan"a yeniden basın.', 'Kablo yalnız şarj kablosu olabilir: veri destekli kablo kullanın.', 'Başka bir USB portunu deneyin.'],
+};
+function showHelp(title, items) {
+  $('connHelpTitle').textContent = title;
+  $('connHelpList').innerHTML = items.map(i => '<li>' + esc(i) + '</li>').join('');
+  $('connHelp').hidden = false;
+}
+function terminal() { return { clean() {}, writeLine(d) { log(d); }, write(d) { if (d && d.trim()) log(d.trim()); } }; }
+
+async function connect(all) {
+  busy = true; $('connHelp').hidden = true; refresh(); setStatus('Port seçiliyor…', 'busy');
+  try {
+    const filters = [{ usbVendorId: 0x303A }, { usbVendorId: 0x10C4 }, { usbVendorId: 0x1A86 }, { usbVendorId: 0x0403 }];   // Espressif, CP210x, CH340, FTDI
+    try { port = all ? await navigator.serial.requestPort() : await navigator.serial.requestPort({ filters }); }
+    catch (e) { if (e && e.name === 'NotFoundError') { setStatus('Port seçilmedi'); log('Port seçilmedi.'); return; } throw e; }
+    setStatus('Bağlanılıyor (kart yükleme moduna alınıyor)…', 'busy'); log('Bağlanılıyor…');
+    transport = new Transport(port, false);
+    loader = new ESPLoader({ transport, baudrate: Number($('baud').value), romBaudrate: 115200, terminal: terminal(), debugLogging: false });
+    const desc = await loader.main();
+    $('iChip').textContent = desc;
+    const isC3 = /ESP32-C3/i.test(desc) || (loader.chip && /ESP32-C3/i.test(loader.chip.CHIP_NAME || ''));
+    let mac = '-'; try { mac = await loader.chip.readMac(loader); } catch (_) {}
+    $('iMac').textContent = mac;
+    let flashSize = '-'; try { flashSize = (await loader.detectFlashSize()) || '-'; } catch (_) {}
+    $('iFlash').textContent = flashSize;
+    const sizeOk = flashSize === '4MB' || flashSize === '8MB' || flashSize === '16MB';
+    chipOk = isC3 && sizeOk;
+    connected = true;
+    if (chipOk) { $('iOk').textContent = '✓ Uygun (ESP32-C3, ' + flashSize + ' flash)'; $('iOk').style.color = 'var(--ok)'; setStatus('Bağlandı: ' + desc, 'ok'); }
+    else {
+      const why = !isC3 ? 'Bu çip ESP32-C3 değil' : 'Flash boyutu ' + flashSize + '; en az 4 MB gerekir';
+      $('iOk').textContent = '✗ Uygun değil: ' + why; $('iOk').style.color = 'var(--bad)'; setStatus('Uygun değil: ' + why, 'bad');
+    }
+    log('Çip: ' + desc + ' · MAC ' + mac + ' · flash ' + flashSize + (chipOk ? ' · uygun' : ' · UYGUN DEĞİL'));
+  } catch (e) {
+    log('Bağlanamadı: ' + (e && e.message || e));
+    setStatus('Bağlanamadı', 'bad');
+    const m = String(e && e.message || e);
+    if (/in use|busy|already|Failed to open|NetworkError|InvalidStateError/i.test(m)) showHelp('Port açılamadı.', HELP.busy.concat(HELP.boot));
+    else showHelp('Kart yükleme moduna alınamadı: ' + m, HELP.boot.concat(HELP.busy));
+    await teardown();
+  } finally { busy = false; refresh(); }
+}
+
+async function teardown() {
+  connected = chipOk = false;
+  try { if (transport) await transport.disconnect(); } catch (_) {}
+  try { if (port && port.readable) await port.close(); } catch (_) {}
+  loader = transport = port = null;
+  for (const id of ['iChip', 'iMac', 'iFlash', 'iOk']) $(id).textContent = '-';
+  $('iOk').style.color = '';
+}
+async function disconnect() { busy = true; refresh(); await teardown(); busy = false; setStatus('Bağlı değil'); log('Bağlantı kesildi.'); refresh(); }
+
+/* ---- yükleme ---- */
+const guard = e => { e.preventDefault(); e.returnValue = ''; };
+async function keepAwake(on) {
+  try {
+    if (on && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+    else if (!on && wake) { await wake.release(); wake = null; }
+  } catch (_) {}
+}
+
+async function flash() {
+  if (lockReason() || flashing) return;
+  const erase = $('eraseChk').checked;
+  if (!confirm((erase ? 'TEMİZ KURULUM: kartın tüm flash\'ı silinecek (Wi-Fi ağları, çağrı işareti, passcode ve tüm ayarlar dahil).\n\n' : 'Ayarlar korunacak; yalnız firmware değişecek.\n\n') + 'Yükleme bir iki dakika sürer. Bitene kadar USB kablosunu çekmeyin ve sekmeyi kapatmayın.\n\nBaşlatılsın mı?')) return;
+  flashing = busy = true; $('result').innerHTML = ''; $('result').className = 'banner';
+  $('prog').hidden = $('progLabel').hidden = false; setProgress(0, 'Hazırlanıyor…');
+  setChip($('chipFlash'), 'Yükleniyor…', 'busy'); refresh();
+  addEventListener('beforeunload', guard); await keepAwake(true);
+  const t0 = Date.now();
+  let ok = false, err = null;
+  try {
+    const segs = await prepareImage();
+    const rawTotal = segs.reduce((n, s) => n + s.data.length, 0);
+    const doneRaw = new Array(segs.length).fill(0);
+    log('Yükleme başladı: v' + manifest.surum + (erase ? ' (temiz kurulum)' : ' (ayarlar korunur)'));
+    await loader.writeFlash({
+      fileArray: segs.map(s => ({ data: s.data, address: s.address })),
+      flashMode: manifest.flashModu || 'dio', flashFreq: manifest.flashHizi || '80m', flashSize: manifest.flashBoyutu || '4MB',
+      eraseAll: erase, compress: true,
+      reportProgress: (idx, written, total) => {
+        let before = 0; for (let i = 0; i < idx; i++) before += segs[i].data.length;
+        const pct = (before + segs[idx].data.length * (total ? written / total : 1)) / rawTotal * 100;
+        setProgress(pct, 'Bölge ' + (idx + 1) + '/' + segs.length + ' (' + hx(segs[idx].address, 5) + ') · ' + Math.floor((Date.now() - t0) / 1000) + ' sn');
+      },
+      calculateMD5Hash: md5hex,
+    });
+    setProgress(100, 'Doğrulandı, kart yeniden başlatılıyor…');
+    await loader.after('hard_reset');
+    ok = true;
+  } catch (e) { err = e; }
+  removeEventListener('beforeunload', guard); await keepAwake(false);
+  flashing = false;
+  if (ok) {
+    const sec = Math.round((Date.now() - t0) / 1000);
+    setChip($('chipFlash'), 'Yüklendi', 'ok'); setProgress(100, 'Tamamlandı · ' + sec + ' sn');
+    $('result').className = 'banner';
+    $('result').innerHTML = '<b>Tamam: v' + esc(manifest.surum) + ' yüklendi ve flash içeriği doğrulandı.</b> Kart yeniden başlıyor; başlamazsa USB\'yi çıkarıp takın. Aşağıdaki "Yüklemeden sonra" adımlarına bakın.';
+    setStatus('Yüklendi (v' + manifest.surum + ')', 'ok'); log('BAŞARILI: v' + manifest.surum + ' yüklendi (' + sec + ' sn).');
+    await teardown();
+  } else {
+    const m = String(err && err.message || err);
+    log('HATA: ' + m); setChip($('chipFlash'), 'Başarısız', 'bad'); setStatus('Yükleme başarısız', 'bad');
+    $('result').className = 'banner warn';
+    $('result').innerHTML = '<b>Yükleme tamamlanamadı.</b> ' + esc(m) + '<ul class="steps-list"><li>USB\'yi çıkarıp takın (gerekirse BOOT düğmesi basılı), sayfayı yenileyip <b>aynı yüklemeyi yeniden deneyin</b>. Yarım kalan yükleme tekrar yazılarak düzelir; kartı yükleme modunda her zaman yeniden yazabilirsiniz.</li><li>Hız (baud) seçeneğini 115200\'e düşürmeyi deneyin.</li></ul>';
+    await teardown();
+  }
+  busy = false; refresh();
+}
+function setProgress(pct, text) {
+  const p = Math.max(0, Math.min(100, Math.round(pct)));
+  $('progBar').style.width = p + '%'; $('prog').setAttribute('aria-valuenow', String(p)); $('progLabel').textContent = '%' + p + ' · ' + text;
+}
+
+/* ---- olaylar ---- */
+$('connectBtn').onclick = () => connect(false);
+$('allPortsBtn').onclick = () => connect(true);
+$('disconnectBtn').onclick = disconnect;
+$('flashBtn').onclick = flash;
+$('riskChk').onchange = refresh;
+if (!('serial' in navigator)) { $('noSerial').hidden = false; $('connectBtn').disabled = $('allPortsBtn').disabled = true; log('Bu tarayıcıda Web Serial yok.'); }
+else navigator.serial.addEventListener('disconnect', ev => { if (port && ev.target === port && !flashing) { log('Kart bağlantısı koptu.'); teardown().then(() => { setStatus('Bağlantı koptu', 'bad'); refresh(); }); } });
+refresh();
+loadManifest();
+</script>
+</body>
+</html>
