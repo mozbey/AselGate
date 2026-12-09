@@ -4,8 +4,8 @@
   "flashBoyutu": "4MB",
   "flashModu": "dio",
   "flashHizi": "80m",
-  "surum": "1.16.1",
-  "tarih": "2026-12-07",
+  "surum": "1.18.1",
+  "tarih": "2026-12-09",
   "dosyalar": [
     {
       "ad": "bootloader",
@@ -34,16 +34,17 @@
     {
       "ad": "uygulama",
       "adres": 65536,
-      "dosya": "AselGate-v1.16.1-uygulama.bin",
-      "boyut": 1607248,
-      "sha256": "6f70b345d773b85289157187bb74c530196da422000162557b8a86fb5057712f",
-      "md5": "dff0be4a8d15850de7ea48886bdae536"
+      "dosya": "AselGate-v1.18.1-uygulama.bin",
+      "boyut": 1619920,
+      "sha256": "5e2883cc671452b3f0479e1dc887b440eff38db7f2f6e2f8f988518684d7788c",
+      "md5": "5c1758e735d291818aab6fb12452a543"
     }
   ],
   "notlar": [
-    "Telsizden yayın (TX: komutu, Rev D donanımı): mesaj, bülten, ACİL DURUM, konum; APRS-IS→RF mesaj geçidi; periyodik RF konum işaretçisi",
-    "BLE KISS ile telsizden yayın (PIN'li eşleştirme, varsayılan kapalı)",
-    "GPS (NEO-6M, GPIO7): konum kaynağı seçilebilir; uydu bilgisi tablete /api/gps ile",
-    "Mic-E: yalnız ACİL DURUM kaldı"
+    "Durum metni: Aselsan Tx/Rx iGate (AselGate) TA2BI / yAtolye",
+    "IS->RF mesajlara (via CAGRI) etiketi",
+    "Duyulan istasyonlar: Uzerinden (dijipiter) sutunu",
+    "APRS-IS'ten telsize iletilen istasyonlar listesi",
+    "Sanal konum yayini, engel listesi, mesaj numarasi/ack ve diger gelismeler (1.16.2-1.18.1)"
   ]
 }

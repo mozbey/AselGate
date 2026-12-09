@@ -1,8 +1,10 @@
 # AselGate iGate (ESP32-C3)
 
+Aselsan 4000 serisi telsizler için APRS TX/RX iGATE ESP32 C3 programı, devre şeması vb.
+
 ESP32-C3 tabanlı APRS iGate. Aselsan 4000 serisi telsizin veri çıkışını dinler, APRS paketlerini
-APRS-IS'e iletir. Bu depoda cihazın derlenmiş yazılımı, devre şeması ve cihaz web arayüzü
-görüntüleri bulunur.
+APRS-IS'e iletir; APRS-IS'ten gelen mesajları ve konumları telsizden yayınlar. Bu depoda cihazın
+derlenmiş yazılımı, devre şeması ve cihaz web arayüzü görüntüleri bulunur.
 
 Tablet ya da bilgisayarda çalışan ekran uygulaması ayrı bir depodadır:
 [AselGate Ekran](https://github.com/mozbey/AselGateEkran).
@@ -27,21 +29,40 @@ Kaynak kodu bu depoda yer almaz. Derlenmiş firmware bu depodaki web yükleyici 
 - **Telsize giden veri (Rev D):** ESP32 **GPIO6** (UART1 TX) → MAX3232 → telsiz DB15 Pin 15. Bu hat GPS'ten
   gelen `$GPRMC` cümlelerini ve (destekleyen telsiz firmware'iyle) `TX:` komutlarını taşır.
 - **GPS (Rev D):** NEO-6M TX çıkışı ESP32 **GPIO7**'ye bağlanır (eskiden doğrudan MAX3232'ye). Konum ESP32'de
-  çözülür, yalnız `$GPRMC` telsize aktarılır.
+  çözülür, yalnız `$GPRMC` telsize aktarılır (saniyede en çok bir cümle).
 - **Devre şemaları:** Rev D [`devre-semasi/AselGate-RevD.pdf`](devre-semasi/AselGate-RevD.pdf) (güncel),
   Rev C [`devre-semasi/AselGate-v4.pdf`](devre-semasi/AselGate-v4.pdf) (eski). Rev C kablolamasında GPIO6/GPIO7
   bağlı değildir; bu pinlere bağlı özellikler (GPS, telsize gönderme) çalışmaz, iGate'in alma/APRS-IS tarafı çalışır.
 
-## Özellikler (v1.16.1)
+## Özellikler (v1.18.1)
 
-- APRS iGate: telsizden gelen paketler APRS-IS'e iletilir; konum, durum, telemetri, mesaj ve bülten APRS-IS'e gönderilir.
+**Telsizden APRS-IS'e (RX iGate)**
+- Telsizden gelen paketler APRS-IS'e iletilir (tekrar, `TCPIP`/`NOGATE`/`RFONLY` ve q-yapısı süzgeçleri; bağlantı
+  yokken duyulan paketler kısa süre saklanır ve bağlantı gelince gönderilir).
+- Konum, durum, telemetri (5 kanal seçilebilir), mesaj ve bülten APRS-IS'e gönderilir. Durum metni:
+  `Aselsan Tx/Rx iGate (AselGate) TA2BI / yAtolye`.
+- Engellenen çağrı işaretleri listesi (Ayarlar): bu istasyonlar iki yönde de geçmez.
 - GPS (NEO-6M): konum kaynağı seçilebilir (elle girilen / GPS); uydu bilgisi tablete verilir.
-- Telsizden yayın (`TX:`): elle gönderilen mesaj/bülten/ACİL DURUM/konum, APRS-IS→RF mesaj geçidi, periyodik
-  RF konum işaretçisi, Bluetooth LE KISS ile gönderme (PIN'li eşleştirme, varsayılan kapalı).
-  **Bu özellikler telsizde `TX:` komutlu firmware ister** ([ASELSAN_4000 PR #1](https://github.com/barisdinc/ASELSAN_4000/pull/1));
-  yayımlanmış AT V0-36'da bu komut yoktur, orada yalnızca APRS-IS tarafı çalışır.
-- ACİL DURUM (Mic-E Emergency). Telegram bildirimleri ve komutları, tablet (AselGate Ekran) API'si, Wi-Fi/kurulum ağı,
-  ağdan güncelleme.
+
+**APRS-IS'ten telsize (TX iGate)** — telsizde `TX:` komutlu firmware ister (aşağıya bakın)
+- **Mesaj geçidi:** bölgedeki istasyonlara APRS-IS üzerinden gelen mesajlar telsizden yayınlanır; yayınlanan mesaja
+  iGate'in çağrı işaretiyle `(via ÇAĞRI)` etiketi eklenir (Ayarlar'dan değiştirilebilir). Hız sınırı ve tekrar engeli vardır.
+- **Sanal konum yayını:** APRSdroid, aprs.fi gibi internet istemcilerinin konumları iGate bölgesindeyse telsizden yayınlanır.
+- **Periyodik konum + durum işaretçisi** telsizden yayınlanır (varsayılan 30 dk).
+- Elle gönderim (web/tablet): mesaj (numaralı, `ack` takibiyle), bülten, konum, ACİL DURUM. Bluetooth LE KISS ile
+  gönderme (PIN'li eşleştirme, varsayılan kapalı).
+- **APRS-IS → Telsiz (RF) iletilen istasyonlar** listesi (web arayüzü ve `/api/isrf`).
+- Telsiz kuyruğu öncelikli çalışır: elle gönderim > IS→RF mesaj > periyodik konum > sanal konum.
+
+**İzleme ve arayüz**
+- Web arayüzü: durum, canlı paket akışı, duyulan istasyonlar (hangi dijipiter üzerinden duyulduğu dahil),
+  24 saatlik istatistik, ayarlar, Wi-Fi.
+- Telegram bildirimleri ve komutları, tablet (AselGate Ekran) API'si, Bluetooth LE KISS dinleme, USB seri kopya,
+  Wi-Fi/kurulum ağı, ağdan güncelleme (OTA).
+
+**Telsiz önkoşulu:** `TX:` komutu yayımlanmış AT V0-36'da yoktur; yalnızca
+[ASELSAN_4000 PR #1](https://github.com/barisdinc/ASELSAN_4000/pull/1) firmware'inde bulunur. `TX:` olmayan telsizde
+yalnızca APRS-IS tarafı (RX iGate) çalışır, telsizden yayın özellikleri çalışmaz.
 
 Yeni özellikler gerçek telsizde, MAX3232 ile ve telefon uygulamasıyla henüz denenmemiştir.
 
@@ -78,6 +99,8 @@ Kurulum ve bağlantıların tamamı yapıldıktan sonra telsizde:
 4. Ekranda **"APRS AKT"** yazısını görmeniz gerekir. Bu yazı görünmüyorsa telsiz APRS verisi
    göndermiyordur ve AselGate paket alamaz.
 
+Telsizden yayın (TX) için telsiz **APRS ekranında** olmalı ve EEPROM'da kendi çağrı işaretiniz yazılı olmalıdır.
+
 ## İlk kullanım
 
 1. Telefon ya da bilgisayarla **AselGate** adlı Wi-Fi ağına bağlanın. Şifre: `12345678`.
@@ -89,7 +112,7 @@ Kurulum ve bağlantıların tamamı yapıldıktan sonra telsizde:
 ## Web arayüzü
 
 Cihazın web arayüzü (`http://AselGate.local` ya da cihazın IP adresi) durum, canlı paket akışı,
-duyulan istasyonlar ve 24 saatlik istatistiği gösterir.
+duyulan istasyonlar, APRS-IS'ten telsize iletilen istasyonlar ve 24 saatlik istatistiği gösterir.
 
 **Durum:** APRS-IS bağlantısı, sunucu, telsizden alınan ve APRS-IS'e iletilen paket sayıları.
 
@@ -99,9 +122,15 @@ duyulan istasyonlar ve 24 saatlik istatistiği gösterir.
 
 ![Canlı paket akışı](ekran-goruntuleri/web/canli-paket.png)
 
-**Duyulan istasyonlar:** Çağrı işareti, son duyulma, paket sayısı, mesafe ve yön.
+**Duyulan istasyonlar:** Çağrı işareti, son duyulma, hangi dijipiter üzerinden duyulduğu ("Üzerinden"; dijipitersiz ise
+"doğrudan"), paket sayısı, mesafe ve yön.
 
 ![Duyulan istasyonlar](ekran-goruntuleri/web/duyulan-istasyonlar.png)
+
+**APRS-IS → Telsiz (RF) iletilen istasyonlar:** APRS-IS'ten alınıp telsizden yayınlanmak üzere kuyruğa alınan
+mesajların ve sanal konumların kaynak çağrı işaretleri, son alıcı ve sayılar.
+
+![APRS-IS'ten telsize iletilen istasyonlar](ekran-goruntuleri/web/iletilen-istasyonlar.png)
 
 **Saatlik istatistik:** Son 24 saatte alınan, iletilen ve atlanan paketler.
 
@@ -114,15 +143,15 @@ duyulan istasyonlar ve 24 saatlik istatistiği gösterir.
 
 - **Varsayılan Wi-Fi şifresi (12345678) herkeste aynıdır.** Bu şifre arayüzden değiştirilemez,
   değiştirmek için yazılımın yeniden derlenmesi gerekir. Cihazı yalnızca kendi ağınızda ya da
-  güvenilir bir yerde çalıştırın.
-- **Yazılım kendi durum metnini ve telemetri başlığını taşır** ("ASELSAN iGate - yAtolye /TA2BI").
+  güvenilir bir yerde çalıştırın. Web arayüzü için ayrıca bir şifre tanımlayabilirsiniz (Ayarlar → Güvenlik).
+- **Yazılım kendi durum metnini ve telemetri başlığını taşır** ("Aselsan Tx/Rx iGate (AselGate) TA2BI / yAtolye").
   Kendi istasyonunuzu kullanacaksanız bunu kendi çağrı işaretinizle yeniden derlemeniz gerekir.
 - Passcode yanlışsa cihaz yalnızca alır, APRS-IS'e yayın yapamaz.
 - APRS-IS'e yayın için geçerli bir amatör telsiz lisansı ve çağrı işareti gerekir.
 
 ## Sürümler
 
-- **v1.16.1** (ESP32-C3): web yükleyici ve [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.16.1).
+- **v1.18.1** (ESP32-C3): web yükleyici ve [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.18.1).
   `-tam.bin` komut satırıyla ilk kurulum için, `-uygulama.bin` ağ üzerinden güncelleme için.
 - **v1.11.2**: [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.11.2).
 
