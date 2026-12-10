@@ -4,7 +4,7 @@
   "flashBoyutu": "4MB",
   "flashModu": "dio",
   "flashHizi": "80m",
-  "surum": "1.18.2",
+  "surum": "1.18.4",
   "tarih": "2026-12-10",
   "dosyalar": [
     {
@@ -34,13 +34,14 @@
     {
       "ad": "uygulama",
       "adres": 65536,
-      "dosya": "AselGate-v1.18.2-uygulama.bin",
-      "boyut": 1621040,
-      "sha256": "c284c2e6454f973e2537b299b0a33dd7194e03364e3015a98fe7e0bc8d8332ef",
-      "md5": "525d60a15093b391211d19239ec6056c"
+      "dosya": "AselGate-v1.18.4-uygulama.bin",
+      "boyut": 1621760,
+      "sha256": "490d207a1323ac3ecf25343bf644bb501ab3ce0a2f5a677ec6af2856a4f2b2cc",
+      "md5": "e1a688ee20751f386be6014d39e3dc6b"
     }
   ],
   "notlar": [
-    "Arayüz: web panosunda Telsizden yayın (TX:) hücresi yatay tablo olarak gösterilir"
+    "Düzeltme: BLE KISS cihaz adı (AselGate-KISS) artık tarama yanıtında yayınlanır; telefon ve APRS uygulamaları cihazı görür",
+    "Bilgi: BLE açıkken ESP32-C3'te Telegram için bellek kalmaz (durum: BLE açık, Telegram kapalı)"
   ]
 }
