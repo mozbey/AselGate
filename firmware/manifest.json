@@ -4,8 +4,8 @@
   "flashBoyutu": "4MB",
   "flashModu": "dio",
   "flashHizi": "80m",
-  "surum": "1.18.1",
-  "tarih": "2026-12-09",
+  "surum": "1.18.2",
+  "tarih": "2026-12-10",
   "dosyalar": [
     {
       "ad": "bootloader",
@@ -34,17 +34,13 @@
     {
       "ad": "uygulama",
       "adres": 65536,
-      "dosya": "AselGate-v1.18.1-uygulama.bin",
-      "boyut": 1619920,
-      "sha256": "5e2883cc671452b3f0479e1dc887b440eff38db7f2f6e2f8f988518684d7788c",
-      "md5": "5c1758e735d291818aab6fb12452a543"
+      "dosya": "AselGate-v1.18.2-uygulama.bin",
+      "boyut": 1621040,
+      "sha256": "c284c2e6454f973e2537b299b0a33dd7194e03364e3015a98fe7e0bc8d8332ef",
+      "md5": "525d60a15093b391211d19239ec6056c"
     }
   ],
   "notlar": [
-    "Durum metni: Aselsan Tx/Rx iGate (AselGate) TA2BI / yAtolye",
-    "IS->RF mesajlara (via CAGRI) etiketi",
-    "Duyulan istasyonlar: Uzerinden (dijipiter) sutunu",
-    "APRS-IS'ten telsize iletilen istasyonlar listesi",
-    "Sanal konum yayini, engel listesi, mesaj numarasi/ack ve diger gelismeler (1.16.2-1.18.1)"
+    "Arayüz: web panosunda Telsizden yayın (TX:) hücresi yatay tablo olarak gösterilir"
   ]
 }
