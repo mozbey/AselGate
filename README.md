@@ -34,7 +34,7 @@ Kaynak kodu bu depoda yer almaz. Derlenmiş firmware bu depodaki web yükleyici 
   Rev C [`devre-semasi/AselGate-v4.pdf`](devre-semasi/AselGate-v4.pdf) (eski). Rev C kablolamasında GPIO6/GPIO7
   bağlı değildir; bu pinlere bağlı özellikler (GPS, telsize gönderme) çalışmaz, iGate'in alma/APRS-IS tarafı çalışır.
 
-## Özellikler (v1.18.2)
+## Özellikler (v1.18.4)
 
 **Telsizden APRS-IS'e (RX iGate)**
 - Telsizden gelen paketler APRS-IS'e iletilir (tekrar, `TCPIP`/`NOGATE`/`RFONLY` ve q-yapısı süzgeçleri; bağlantı
@@ -151,6 +151,8 @@ mesajların ve sanal konumların kaynak çağrı işaretleri, son alıcı ve say
 
 ## Sürümler
 
+- **v1.18.4** (ESP32-C3): web yükleyici ve [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.18.4). BLE KISS cihaz adı (`AselGate-KISS`) artık telefonlarda ve APRS uygulamalarında görünür (ad tarama yanıtına eklendi). BLE açıkken ESP32-C3'te Telegram için bellek kalmaz (BLE ~63 KB, Telegram TLS ~47 KB); ikisinden biri seçilir.
+  `-tam.bin` komut satırıyla ilk kurulum için, `-uygulama.bin` ağ üzerinden güncelleme için.
 - **v1.18.2** (ESP32-C3): web yükleyici ve [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.18.2). Web panosunda "Telsizden yayın (TX:)" hücresi yatay tablo.
   `-tam.bin` komut satırıyla ilk kurulum için, `-uygulama.bin` ağ üzerinden güncelleme için.
 - **v1.18.1** (ESP32-C3): web yükleyici ve [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.18.1).
