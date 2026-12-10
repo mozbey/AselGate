@@ -156,9 +156,15 @@ mesajların ve sanal konumların kaynak çağrı işaretleri, son alıcı ve say
 - **v1.18.1** (ESP32-C3): web yükleyici ve [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.18.1).
 - **v1.11.2**: [sürüm sayfası](https://github.com/mozbey/AselGate/releases/tag/firmware-v1.11.2).
 
-## Lisans
+## Lisans (açık kaynak değildir)
 
-Yazılım (firmware) ve bu depodaki dosyalar [Apache License 2.0](LICENSE) ile yayınlanmıştır.
-Kullanabilir, değiştirebilir, dağıtabilir ve satabilirsiniz; dağıtırken telif satırını, lisans metnini ve
-[NOTICE](NOTICE) dosyasındaki atıf bildirimini (Murat OZ, TA2BI) korumanız ve değişiklik yaptıysanız bunu belirtmeniz gerekir.
+AselGate'in kaynak kodu yayımlanmamıştır. Derlenmiş firmware, web yükleyici, devre şemaları ve belgeler
+[Kullanım Lisansı](LICENSE) ile sunulur:
+
+- **Serbest:** İndirip kendi cihazınıza yükleyebilir, istediğiniz amaçla (kişisel, amatör telsiz, dernek, iş yeri)
+  kurup kullanabilirsiniz; cihaz sayısı sınırsızdır. Devre şemasına göre kendi cihazınızı yapabilirsiniz.
+- **Paylaşım:** Dosyaları değiştirmeden, `LICENSE` dosyası ve "AselGate - Murat ÖZ (TA2BI)" atfıyla ücretsiz paylaşabilirsiniz.
+- **Yasak (yazılı izin olmadan):** Satmak, değiştirmek, türev üretmek, tersine mühendislik yapmak, kaynak kodu yayımlamak,
+  yazar bilgisini kaldırmak.
+
 `vendor/esptool-js` kendi lisansıyla (Apache-2.0) gelir.
