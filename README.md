@@ -158,4 +158,7 @@ mesajların ve sanal konumların kaynak çağrı işaretleri, son alıcı ve say
 
 ## Lisans
 
-Bu proje [MIT Lisansı](LICENSE) ile yayınlanmıştır.
+Yazılım (firmware) ve bu depodaki dosyalar [Apache License 2.0](LICENSE) ile yayınlanmıştır.
+Kullanabilir, değiştirebilir, dağıtabilir ve satabilirsiniz; dağıtırken telif satırını, lisans metnini ve
+[NOTICE](NOTICE) dosyasındaki atıf bildirimini (Murat OZ, TA2BI) korumanız ve değişiklik yaptıysanız bunu belirtmeniz gerekir.
+`vendor/esptool-js` kendi lisansıyla (Apache-2.0) gelir.
